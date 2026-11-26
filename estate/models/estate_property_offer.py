@@ -1,4 +1,5 @@
-from odoo import fields, models
+from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 
 class EstatePropertyOffer(models.Model):
@@ -8,4 +9,37 @@ class EstatePropertyOffer(models.Model):
     price = fields.Float()
     status = fields.Selection([('accepted', "Accepted"), ("refused", "Refused")], copy=False)
     partner_id = fields.Many2one("res.partner", required=True)
-    property_id = fields.Many2one("estate_property", required=True)
+    property_id = fields.Many2one("estate.property", required=True)
+    validity = fields.Integer(string="Validity (days)", default=7)
+    date_deadline = fields.Date(string="Deadline", compute="_compute_date_deadline", inverse="_inverse_date_deadline")
+
+    @api.depends("create_date", "validity")
+    def _compute_date_deadline(self):
+        for record in self:
+            start = record.create_date.date() if record.create_date else fields.Date.today()
+            record.date_deadline = fields.Date.add(start, days=record.validity)
+
+    def _inverse_date_deadline(self):
+        for record in self:
+            if not record.date_deadline:
+                continue
+            start = record.create_date.date() if record.create_date else fields.Date.today()
+            record.validity = (record.date_deadline - start).days
+
+    def action_accept_offer(self):
+        for record in self:
+            if record.property_id.state != "offer_accepted":
+                record.property_id.selling_price = record.price
+                record.property_id.buyer = record.partner_id
+                record.property_id.state = "offer_accepted"
+                record.status = "accepted"
+            else:
+                error_msg = "An offer for this property has already been accepted"
+                raise UserError(error_msg)
+
+    def action_reject_offer(self):
+        for record in self:
+            if record.status == "accepted":
+                error_msg = "This offer cannot be rejected because it has already been accepted"
+                raise UserError(error_msg)
+            record.status = "refused"

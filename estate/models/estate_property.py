@@ -1,14 +1,15 @@
-from odoo import fields, models
+from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 
 class EstateProperty(models.Model):
-    _name = 'estate_property'
+    _name = 'estate.property'
     _description = 'Estate Property'
 
     name = fields.Char(required=True)
     description = fields.Text()
     postcode = fields.Char()
-    date_availability = fields.Date(copy=False, default=lambda self: fields.Date.add(fields.Date.today(), months=3))
+    date_availability = fields.Date(copy=False, default=lambda _: fields.Date.add(fields.Date.today(), months=3))
     expected_price = fields.Float(required=True)
     selling_price = fields.Float(readonly=True, copy=False)
     bedrooms = fields.Integer(default=2)
@@ -36,3 +37,66 @@ class EstateProperty(models.Model):
     buyer = fields.Many2one("res.partner", copy=False)
     tag_ids = fields.Many2many("estate.property.tag")
     offer_ids = fields.One2many("estate.property.offer", "property_id")
+    total_area = fields.Float(string="Total Area (sqm)", compute="_compute_total_area")
+    best_price = fields.Float(string="Best Offer", compute="_compute_best_price")
+
+    @api.depends("living_area", "garden_area")
+    def _compute_total_area(self):
+        for record in self:
+            record.total_area = record.living_area + record.garden_area
+
+    @api.depends("offer_ids.price")
+    def _compute_best_price(self):
+        for record in self:
+            record.best_price = max(record.offer_ids.mapped('price'), default=0)
+
+    @api.onchange("garden")
+    def _onchange_garden(self):
+        if self.garden:
+            self.garden_area = 10
+            self.garden_orientation = 'north'
+            return {'warning': {'title': "Warning", 'message': ('This option is not supported for Authorize.net')}}
+        self.garden_area = 0
+        self.garden_orientation = None
+        return None
+
+    def action_cancel_property(self):
+        for record in self:
+            if record.state == 'sold':
+                error_msg = "A sold property cannot be canceled anymore."
+                raise UserError(error_msg)
+            if record.state == 'canceled':
+                return {
+                    'type': 'ir.actions.client',
+                    'tag': 'display_notification',
+                    'params': {
+                        'title': 'Property already canceled',
+                        'message': 'This property has already been canceled.',
+                        'type': 'warning',  # 'success', 'warning', 'danger', 'info'
+                        'sticky': False,    # True keeps it visible until dismissed
+                    },
+                }
+
+            record.state = 'canceled'
+        return True
+
+    def action_sold_property(self):
+        for record in self:
+            if record.state == 'canceled':
+                error_msg = "A canceled property cannot be sold."
+                raise UserError(error_msg)
+
+            if record.state == 'sold':
+                return {
+                    'type': 'ir.actions.client',
+                    'tag': 'display_notification',
+                    'params': {
+                        'title': 'Property already sold',
+                        'message': 'This property has already been sold.',
+                        'type': 'warning',  # 'success', 'warning', 'danger', 'info'
+                        'sticky': False,    # True keeps it visible until dismissed
+                    },
+                }
+
+            record.state = 'sold'
+        return True
