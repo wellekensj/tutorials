@@ -6,6 +6,7 @@ from odoo.tools import float_compare, float_is_zero
 class EstateProperty(models.Model):
     _name = 'estate.property'
     _description = 'Estate Property'
+    _order = "id desc"
 
     name = fields.Char(required=True)
     description = fields.Text()
@@ -59,10 +60,9 @@ class EstateProperty(models.Model):
         if self.garden:
             self.garden_area = 10
             self.garden_orientation = 'north'
-            return {'warning': {'title': "Warning", 'message': ('This option is not supported for Authorize.net')}}
-        self.garden_area = 0
-        self.garden_orientation = None
-        return None
+        else:
+            self.garden_area = 0
+            self.garden_orientation = False
 
     def action_cancel_property(self):
         for record in self:
