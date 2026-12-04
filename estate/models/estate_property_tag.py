@@ -6,3 +6,4 @@ class EstatePropertyTag(models.Model):
     _description = 'Estate Property Tag'
 
     name = fields.Char(required=True)
+    _check_unique_name = models.UniqueIndex('(name)', 'Name for property tag must be unique')

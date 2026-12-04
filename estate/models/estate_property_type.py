@@ -6,3 +6,5 @@ class EstatePropertyType(models.Model):
     _description = "Estate Property Type"
 
     name = fields.Char(string="Property Type", required=True)
+    _check_unique_name = models.UniqueIndex('(name)', 'Name of a property type should be unique')
+    property_ids = fields.One2many('estate.property', 'property_type_id')

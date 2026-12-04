@@ -1,5 +1,6 @@
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
+from odoo.tools import float_compare, float_is_zero
 
 
 class EstateProperty(models.Model):
@@ -39,6 +40,9 @@ class EstateProperty(models.Model):
     offer_ids = fields.One2many("estate.property.offer", "property_id")
     total_area = fields.Float(string="Total Area (sqm)", compute="_compute_total_area")
     best_price = fields.Float(string="Best Offer", compute="_compute_best_price")
+
+    _check_expected_price_strictly_positive = models.Constraint('CHECK(expected_price >= 0)', 'Expected price of a property must be strictly positive')
+    _check_selling_price_strictly_positive = models.Constraint('CHECK(selling_price >= 0)', 'Selling price of a property must be strictly positive')
 
     @api.depends("living_area", "garden_area")
     def _compute_total_area(self):
@@ -100,3 +104,11 @@ class EstateProperty(models.Model):
 
             record.state = 'sold'
         return True
+
+    @api.constrains('expected_price', 'selling_price')
+    def _check_selling_price_not_lower_then_90_percent_of_expected_price(self):
+        for record in self:
+            compare = float_compare(record.selling_price, record.expected_price * 0.9, precision_digits=2)
+            if compare < 0 and not float_is_zero(record.selling_price, precision_digits=2):
+                error_msg = 'The selling price cannot be lower than 90% of the expected price'
+                raise ValidationError(error_msg)
