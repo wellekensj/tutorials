@@ -47,3 +47,14 @@ class EstatePropertyOffer(models.Model):
                 error_msg = "This offer cannot be rejected because it has already been accepted"
                 raise UserError(error_msg)
             record.status = "refused"
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for val in vals_list:
+            if 'property_id' in val:
+                property = self.env['estate.property'].browse(val['property_id'])
+                property.state = 'offer_received'
+                if any(offer.price > val['price'] for offer in property.offer_ids):
+                    error_msg = "An offer with a higher price already exists"
+                    raise UserError(error_msg)
+        return super().create(vals_list)

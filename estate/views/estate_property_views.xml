@@ -243,4 +243,18 @@
             </search>
         </field>
     </record>
+    <record id="inherited_res_users_view_form" model="ir.ui.view">
+        <field name="name">inherited.res.users.view.form.properties</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Properties">
+                    <group>
+                        <field name="property_ids" nolabel="1"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
 </odoo>

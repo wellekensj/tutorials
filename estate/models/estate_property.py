@@ -112,3 +112,10 @@ class EstateProperty(models.Model):
             if compare < 0 and not float_is_zero(record.selling_price, precision_digits=2):
                 error_msg = 'The selling price cannot be lower than 90% of the expected price'
                 raise ValidationError(error_msg)
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_if_state_is_in_new_or_canceled(self):
+        for record in self:
+            if record.state not in ('new', 'canceled'):
+                error_msg = "Property cannot be deleted when it's state is not new or canceled"
+                raise UserError(error_msg)
