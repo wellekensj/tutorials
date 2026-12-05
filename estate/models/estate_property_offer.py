@@ -13,8 +13,8 @@ class EstatePropertyOffer(models.Model):
     property_id = fields.Many2one("estate.property", required=True)
     validity = fields.Integer(string="Validity (days)", default=7)
     date_deadline = fields.Date(string="Deadline", compute="_compute_date_deadline", inverse="_inverse_date_deadline")
+    property_type_id = fields.Many2one(related="property_id.property_type_id", store=True)
 
-    # TODO implement
     _check_offer_price_strictly_positive = models.Constraint('CHECK(price > 0)', 'Price of an offer must be strictly positive')
 
     @api.depends("create_date", "validity")
